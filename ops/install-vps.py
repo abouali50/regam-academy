@@ -268,11 +268,39 @@ def active_caddy():
 
 
 def adapt_caddy_text(text):
-    # Use stdin with the real config directory as cwd, so relative imports resolve
-    # correctly and temporary files cannot be captured by an existing import glob.
-    result = run(["caddy", "adapt", "--config", "-", "--adapter", "caddyfile"],
-                 data=text, cwd=CADDY_FILE.parent)
-    return json.loads(result.stdout)
+    # Older Caddy releases treat "-" as a literal filename. An adjacent file
+    # preserves the native resolution of relative and nested imports. Check the
+    # unchanged original while the complete candidate exists: if a glob captures
+    # it, discard that name before trying another. Never reload a service here.
+    def adapt(path):
+        result = run(["caddy", "adapt", "--config", path, "--adapter", "caddyfile"],
+                     cwd=CADDY_FILE.parent)
+        return json.loads(result.stdout)
+
+    original = CADDY_FILE.read_bytes()
+    reference = adapt(CADDY_FILE)
+    for prefix in (".regam-caddy-check-", "regam-caddy-check-"):
+        fd, name = tempfile.mkstemp(prefix=prefix, dir=CADDY_FILE.parent)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as candidate:
+                candidate.write(text)
+                candidate.flush()
+                os.fsync(candidate.fileno())
+            try:
+                unaffected = adapt(CADDY_FILE) == reference
+            except Stop:
+                unaffected = False
+            if CADDY_FILE.read_bytes() != original:
+                raise Stop("Le Caddyfile a changé pendant sa validation.")
+            if unaffected:
+                return adapt(Path(name))
+        finally:
+            os.unlink(name)
+        # A captured candidate has now been removed. Recheck the real inputs
+        # before retrying, so an unrelated file/import change cannot be hidden.
+        if CADDY_FILE.read_bytes() != original or adapt(CADDY_FILE) != reference:
+            raise Stop("La configuration Caddy a changé pendant sa validation.")
+    raise Stop("Les imports Caddy capturent les noms temporaires de validation. Aucun fichier de configuration publié.")
 
 
 def caddy_plan(domain, port, managed, replace_static=False):
@@ -302,7 +330,7 @@ def caddy_plan(domain, port, managed, replace_static=False):
     with tempfile.TemporaryDirectory(prefix="regam-caddy-check-") as temporary:
         path = Path(temporary) / "candidate.json"
         path.write_text(json.dumps(candidate_json))
-        run(["caddy", "validate", "--config", path])
+        run(["caddy", "validate", "--config", path], cwd=CADDY_FILE.parent)
     return {"original": original, "original_json": original_json,
             "candidate": candidate.encode(), "candidate_json": candidate_json,
             "stat": CADDY_FILE.stat(), "static_migration": migration}

@@ -64,6 +64,14 @@ atomique. Les autres sites sont conservés. Une erreur de rechargement ou de con
 entraîne la restauration du Caddyfile précédent. Les données Academy nouvellement
 créées sont conservées pour une reprise de la même commande.
 
+La lecture des candidats est compatible avec les versions anciennes de Caddy
+qui ne reconnaissent pas `adapt --config -`. Elle utilise un fichier temporaire
+privé adjacent au Caddyfile afin de conserver les imports relatifs et imbriqués.
+L'original est adapté avant et pendant cette présence pour détecter une capture
+par un import glob. Dans ce cas, le fichier est supprimé avant l'essai d'un autre
+nom. Aucun service n'est rechargé pour ces contrôles et les candidats sont toujours
+supprimés.
+
 Si le DNS ne pointe pas vers ce VPS, le serveur est installé mais l'installateur
 indique clairement que le site public n'est pas encore vérifié. Il affiche l'adresse
 IPv4 nécessaire pour l'enregistrement A et signale un éventuel AAAA incohérent.

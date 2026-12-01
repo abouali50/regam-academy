@@ -1,0 +1,23 @@
+[Unit]
+Description=REGAM Academy
+After=network.target
+
+[Service]
+Type=simple
+User=regamacademy
+Group=regamacademy
+WorkingDirectory=/opt/regam-academy
+EnvironmentFile=/etc/regam-academy.env
+ExecStart=/usr/bin/env node /opt/regam-academy/server.cjs
+Restart=on-failure
+RestartSec=3
+StateDirectory=regam-academy
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

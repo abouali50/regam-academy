@@ -1,0 +1,17 @@
+[Unit]
+Description=Snapshot REGAM Academy SQLite
+
+[Service]
+Type=oneshot
+User=regamacademy
+Group=regamacademy
+WorkingDirectory=/opt/regam-academy
+EnvironmentFile=/etc/regam-academy.env
+StateDirectory=regam-academy
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ExecStart=/bin/bash -ec '/usr/bin/env node ops/academy-admin.cjs backup /var/lib/regam-academy/backups/academy-$(date -u +%%Y%%m%%dT%%H%%M%%SZ).sqlite'

@@ -1,0 +1,11 @@
+{
+  "folders": [{ "path": "." }],
+  "settings": {
+    "files.exclude": {
+      "**/.env": true,
+      "**/.env.local": true,
+      "**/auth.json": true,
+    },
+    "files.associations": { "*.md": "markdown" },
+  },
+}

@@ -1,0 +1,20 @@
+{
+  "profile": "product-admin",
+  "sourceRoots": ["dist"],
+  "locale": "ar-MA",
+  "canonicalMap": "UX-CONTRACT.md",
+  "requiredCapabilities": [
+    "Select/Listbox",
+    "Form",
+    "Scrollbar",
+    "Toast",
+    "CRUD"
+  ],
+  "ownership": { "Select/Listbox": "native" },
+  "requiredCommands": ["unit", "syntax"],
+  "commands": { "unit": "npm test", "syntax": "npm run check" },
+  "evidence": {
+    "failurePaths": "tests/core.test.cjs",
+    "crudFullFlow": "tests/core.test.cjs"
+  }
+}

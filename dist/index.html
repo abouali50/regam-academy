@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta
+      name="description"
+      content="REGAM Genius Room، فريقك من الفكرة للقرار. مهام محفوظة، مراجعة وموافقة CEO."
+    />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"
+    />
+    <title>REGAM Genius Room · مكتب القرار</title>
+    <link rel="icon" href="regam-mark.webp" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="room-core.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <a class="brand" href="index.html"
+          ><img class="brand-icon" src="regam-mark.webp" width="52" height="52" alt="" />
+          <div>
+            <h1 dir="ltr">REGAM <span>Genius Room</span></h1>
+            <p>مكتب القرار ديال Pro</p>
+          </div></a
+        >
+        <div class="top-actions">
+          <span class="version">V0.4</span
+          ><button id="connections" class="btn">الربط والأمان</button
+          ><button
+            id="theme"
+            class="btn icon-btn"
+            aria-label="تبديل المظهر"
+            title="تبديل المظهر"
+          >
+            ◐
+          </button>
+        </div>
+      </header>
+      <section class="seats" id="seats" aria-label="أعضاء الفريق"></section>
+      <div class="utility">
+        <div class="section-kicker">
+          مكتب العمل <span class="little-rule"></span>
+        </div>
+        <div class="actions">
+          <button id="new-mission" class="btn">＋ مهمة جديدة</button
+          ><button id="project" class="btn">سياق المشروع</button
+          ><button id="export" class="btn" disabled>تصدير المهمة ↓</button
+          ><button id="backup" class="btn">نسخة احتياطية</button
+          ><label class="btn file-button" for="import"
+            >استيراد نسخة<input
+              id="import"
+              type="file"
+              accept="application/json,.json"
+              class="sr-only"
+          /></label>
+        </div>
+      </div>
+      <p id="storage-error" class="error-banner" role="alert" hidden></p>
+      <p id="conflict-error" class="error-banner" role="alert" hidden>
+        تبدّل السجل فتاب آخر. النسخ الآلي توقف باش ما نضيعوش خدمتك. صدّر المهمة
+        ديالك، ومن بعد
+        <button id="reload" class="text-btn">عاود حمّل الصفحة</button>.
+      </p>
+      <div class="main">
+        <section class="panel room" aria-label="الروم">
+          <header>
+            <div>
+              <span class="section-kicker">المحادثة المشتركة</span>
+              <h2 id="room-title" dir="auto">شنو غادي نبنيو اليوم؟</h2>
+            </div>
+          </header>
+          <div id="empty" class="empty">
+            <div class="room-intro">
+              <div class="intro-copy">
+                <h2>الفريق كيقترح.<br /><em>القرار ديالك.</em></h2>
+                <p>بدا بمهمة، ونقّل السؤال والجواب بين حساباتك، بلا مفاتيح API.</p>
+              </div>
+              <div class="intro-mark" aria-hidden="true">
+                <img src="regam-mark.webp" alt="" width="450" height="450" />
+              </div>
+            </div>
+            <div class="suggestions">
+              <button id="starter-project" class="suggestion">
+                <b>جرّب أول مهمة على REGAM</b
+                ><span>خطة الاستعمال والاختبارات قبل الإطلاق</span></button
+              ><button id="starter-code" class="suggestion">
+                <b>نراجعو الكود</b
+                ><span>المخاطر، الحالات الخاصة، والتيستات</span>
+              </button>
+            </div>
+          </div>
+          <div class="log" id="log" aria-label="سجل المحادثة" hidden></div>
+          <section
+            class="handoff"
+            id="handoff"
+            hidden
+            aria-labelledby="handoff-title"
+          >
+            <div class="handoff-heading">
+              <div>
+                <span class="section-kicker" id="handoff-step">الدور دابا على</span>
+                <h3 id="handoff-title" tabindex="-1"></h3>
+                <p id="handoff-role" class="hint"></p>
+              </div>
+              <button class="btn" id="pause">وقّف مؤقتا</button>
+            </div>
+            <p id="handoff-help" class="hint">
+              نسخ السؤال، فتح الحساب ديالك، ولسق الجواب هنا باش تدوز للمرحلة الجاية.
+            </p>
+            <details id="prompt-details">
+              <summary>شوف السؤال والسياق اللي غادي تنسخ</summary>
+              <label for="generated" class="sr-only">السؤال الجاهز للنسخ</label
+              ><textarea
+                id="generated"
+                readonly
+                rows="8"
+                class="resize-none"
+                dir="auto"
+              ></textarea>
+            </details>
+            <div class="handoff-actions">
+              <button id="copy-prompt" class="btn primary">نسخ السؤال</button
+              ><a
+                id="open-agent"
+                class="btn"
+                href="https://chatgpt.com/"
+                target="_blank"
+                rel="noreferrer"
+                >فتح ChatGPT ↗</a
+              >
+            </div>
+            <form id="reply-form" novalidate>
+              <label for="reply">لسق الجواب هنا</label>
+              <p class="hint">
+                الجواب منقول منك. المنصة ما كتقدرش تتحقق شكون كتبو.
+              </p>
+              <textarea
+                id="reply"
+                class="resize-none"
+                rows="5"
+                placeholder="جواب الـAI، بالكود إلا كان…"
+                dir="auto"
+                aria-describedby="reply-error"
+              ></textarea>
+              <p id="reply-error" class="field-error" role="alert"></p>
+              <button class="btn primary" id="save-reply" type="submit">
+                سجّل الجواب وكمل المرحلة ←
+              </button>
+            </form>
+          </section>
+          <div id="paused" class="paused" hidden>
+            <b id="paused-title" tabindex="-1">المهمة موقوفة مؤقتا</b>
+            <p>الأجوبة اللي تسجلو محفوظين. ما تزاد حتى مرحلة بوحدها.</p>
+            <button id="resume" class="btn primary">كمّل من نفس المرحلة</button>
+          </div>
+          <section id="gate" class="gate" aria-labelledby="gate-title" hidden>
+            <div class="gate-title">
+              <span>◇</span><b id="gate-title">القرار الأخير ديالك</b>
+            </div>
+            <p id="gateHint" class="hint"></p>
+            <label for="note">ملاحظتك</label
+            ><textarea
+              id="note"
+              rows="2"
+              class="resize-none"
+              placeholder="شنو توافق عليه أو شنو خاصو يتبدل؟"
+              dir="auto"
+              aria-describedby="note-error"
+            ></textarea>
+            <p id="note-error" class="field-error" role="alert"></p>
+            <div class="row">
+              <button id="approve" class="btn good">موافق على هاد النسخة ✓</button>
+              <button id="revise" class="btn">طلب تعديل</button>
+            </div>
+            <p class="hint">
+              الموافقة كتسجّل القرار فقط. ما كتدير لا merge لا deploy.
+            </p>
+          </section>
+          <form id="composer" class="composer" novalidate>
+            <label for="box">المهمة ديالك، Pro</label
+            ><textarea
+              id="box"
+              class="resize-none"
+              rows="3"
+              placeholder="كتب الهدف ديال المهمة والنتيجة اللي بغيتي…"
+              aria-describedby="task-error"
+              dir="auto"
+            ></textarea>
+            <div class="row">
+              <label for="target" class="sr-only">مسار المهمة</label
+              ><select id="target">
+                <option value="duo-gemini">ChatGPT وClaude مع مراجعة خفيفة من Gemini</option>
+                <option value="duo">ChatGPT وClaude، والقرار ديالك</option>
+                <option value="team">بحث ChatGPT، بناء Claude، مراجعة Gemini</option>
+                <option value="gpt">ChatGPT بوحدو</option>
+                <option value="claude">Claude بوحدو</option>
+                <option value="gemini">Gemini بوحدو</option></select
+              ><button id="send" class="btn primary" type="submit">
+                بدا المهمة ←
+              </button>
+            </div>
+            <p id="task-error" class="field-error" role="alert"></p>
+            <p class="hint">
+              السياق كيبقى محلي حتى تنسخو أنت. ما تلصق حتى سرّ هنا.
+            </p>
+          </form>
+        </section>
+        <aside class="board-column">
+          <section class="panel" aria-label="لوحة المهمة">
+            <header>
+              <h2>مسار المهمة</h2>
+              <span class="tag" id="mission-state">ما بداتش</span>
+            </header>
+            <div class="board">
+              <p id="mission" class="mission" dir="auto" hidden></p>
+              <ol id="stages" class="stages"></ol>
+              <ul class="rules">
+                <li>جوج جولات تعديل ماكس.</li>
+              </ul>
+            </div>
+          </section>
+          <section class="panel history-panel">
+            <header>
+              <h2>المهام ديالك</h2>
+              <span id="mission-count" class="tag">0</span>
+            </header>
+            <div id="history-search" class="history-search" hidden>
+              <label class="sr-only" for="mission-search">قلب على مهمة</label>
+              <input id="mission-search" type="search" dir="auto" placeholder="قلب على مهمة…" />
+              <button id="clear-search" class="btn" type="button" aria-label="مسح البحث" hidden>×</button>
+            </div>
+            <p id="search-status" class="sr-only" role="status"></p>
+            <div id="history" class="history">
+              <p class="hint">المهام المسجلة غادي يبانوا هنا.</p>
+            </div>
+          </section>
+          <div class="local-note">
+            <p>
+              المهام كيتحفظو فهاد المتصفح. نزّل نسخة احتياطية باش تنقلهم لمتصفح آخر.
+            </p>
+          </div>
+        </aside>
+      </div>
+      <footer class="footer">
+        <span>REGAM Genius Room · مكتب Pro</span
+        ><span>بلا مفاتيح فالشات. بلا أسرار فالـGit.</span>
+      </footer>
+    </div>
+    <dialog id="project-dialog" aria-labelledby="project-title">
+      <header>
+        <h2 id="project-title">سياق المشروع</h2>
+        <button class="btn close-dialog" aria-label="سد النافذة">×</button>
+      </header>
+      <div class="dialog-body">
+        <p>
+          زيد غير المعلومات اللي بغيتي تشارك. أي مهمة جديدة غادي تاخذ نسخة من
+          هاد السياق.
+        </p>
+        <form id="project-form" novalidate>
+          <label for="repo">رابط GitHub</label
+          ><input
+            id="repo"
+            type="url"
+            dir="ltr"
+            placeholder="https://github.com/owner/repo"
+            aria-describedby="project-error"
+          /><label for="context">السياق المشترك</label
+          ><textarea
+            id="context"
+            rows="7"
+            class="resize-none"
+            dir="auto"
+            placeholder="شنو المشروع؟ شنو التقنيات؟ شنو الحدود اللي خاص الفريق يحترم؟"
+            aria-describedby="project-error"
+          ></textarea>
+          <p id="project-error" class="field-error" role="alert"></p>
+          <button class="btn primary" type="submit">حفظ السياق</button>
+        </form>
+        <div id="repo-links" class="repo-links" hidden>
+          <a id="repo-link" class="btn" target="_blank" rel="noreferrer"
+            >فتح GitHub ↗</a
+          ><a id="vscode-link" class="btn">استنساخ فـ VS Code ↗</a>
+        </div>
+        <p class="hint">
+          هاد الروابط غير اختصارات. ما كاين لا وصول أوتوماتيكي لحسابك ولا قراءة
+          للكود ولا صلاحية ديال التعديل.
+        </p>
+      </div>
+    </dialog>
+    <dialog id="security-dialog" aria-labelledby="security-title">
+      <header>
+        <h2 id="security-title">ربط آمن، بلا مشاركة الأسرار</h2>
+        <button class="btn close-dialog" aria-label="سد النافذة">×</button>
+      </header>
+      <div class="dialog-body">
+        <div class="security-card">
+          <b>01 · تقدر تبدا بلا API</b>
+          <p>
+            نقل السؤال والجواب بين حساباتك خدام هنا دابا. ما كاين لا اتصال
+            أوتوماتيكي ولا تكلفة API من هاد الصفحة.
+          </p>
+        </div>
+        <div class="security-card">
+          <b>02 · ENV ماشي بديل للمفتاح</b>
+          <p>
+            ملف <code dir="ltr">.env</code> يقدر يحتوي مفاتيح وأسرار. عطينا غير
+            أسماء المتغيّرات، أو نسخة <code dir="ltr">.env.example</code> بقيم
+            خاوية. القيم الحقيقية كتبقى عندك.
+          </p>
+        </div>
+        <div class="security-card">
+          <b>03 · GitHub و VS Code</b>
+          <p>
+            الدخول كيكون من المسار الرسمي وبصلاحيات محدودة. حساب GitHub كيعطي
+            الوصول المسموح للكود، ما كيعوّضش المصادقة مع نماذج الـAI. VS Code هو
+            المحرر.
+          </p>
+        </div>
+        <div class="security-card">
+          <b>04 · ربط الحسابات أوتوماتيكيا</b>
+          <p>
+            دابا كتدخل لكل نموذج من الموقع الرسمي ديالو، وكتنقل
+            الأجوبة بيدك. الربط الأوتوماتيكي كيحتاج مصادقة معتمدة عند كل مزوّد.
+          </p>
+        </div>
+        <p class="hint">
+          ما تدخل هنا حتى password، API key، access token، ولا كود 2FA.
+        </p>
+      </div>
+    </dialog>
+    <dialog id="approve-dialog" aria-labelledby="approve-title">
+      <header><h2 id="approve-title">نسجلو موافقتك؟</h2></header>
+      <div class="dialog-body">
+        <p>
+          غادي نسجلو أنك وافقت على النسخة الحالية. هاد القرار ما كيطبق حتى كود
+          وما كيبدّل حتى مستودع.
+        </p>
+        <div class="row">
+          <button class="btn close-dialog" autofocus>رجوع</button
+          ><button class="btn good" id="confirm-approve">سجّل الموافقة</button>
+        </div>
+      </div>
+    </dialog>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>

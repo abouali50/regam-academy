@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a1330">
+  <title>REGAM Academy | فضاء التعليم</title>
+  <link rel="icon" href="/regam-mark.webp">
+  <link rel="stylesheet" href="/academy.css">
+  <script src="/academy.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">انتقل إلى المحتوى</a>
+  <header class="bar">
+    <div class="shell bar-inner">
+      <a href="/academy" class="brand">
+        <img src="/regam-mark.webp" alt="" width="42" height="42">
+        <span><b dir="ltr">REGAM <i>Academy</i></b><small>فضاء التعليم عن بعد</small></span>
+      </a>
+      <nav aria-label="التنقل الرئيسي">
+        <a href="#main" aria-current="page">فضاء التعليم</a>
+        <a href="/library/">مكتبة الرياضيات</a>
+        <a href="/room" dir="ltr">Genius Room <span aria-hidden="true">↗</span></a>
+      </nav>
+      <button id="logout" class="button quiet" hidden>خروج</button>
+    </div>
+  </header>
+  <main id="main" class="shell" tabindex="-1">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <div class="context"><span></span> <span id="hero-context">التعلّم عن بعد</span></div>
+        <h1 id="hero-title">تعلّم اليوم. تقدّم كل يوم.</h1>
+        <p id="hero-description">دروس الرياضيات، حصص مباشرة وواجبات مصحّحة. مسار تعلّم يجمعك بأستاذك.</p>
+        <a id="hero-action" class="button primary" href="#login-panel">دخول إلى حسابي <span aria-hidden="true">←</span></a>
+      </div>
+      <div class="hero-art" aria-hidden="true"><div class="orbit orbit-a"></div><div class="orbit orbit-b"></div><div class="orbit orbit-c"></div><div class="art-core"><img src="/regam-mark.webp" width="124" height="124" alt=""></div><span class="star star-a">✦</span><span class="star star-b">✧</span><span class="star star-c">+</span><span class="star star-d">·</span></div>
+    </section>
+
+    <section class="library-banner" aria-labelledby="library-heading">
+      <div>
+        <p class="caption">البكالوريا المغربية · العلوم الرياضية · العلوم الفيزيائية وعلوم الحياة والأرض</p>
+        <h2 id="library-heading">مكتبة الرياضيات بين يديك</h2>
+        <p>25 درساً، 75 تمريناً مع الحلول، خلاصات ومقاطع فيديو.</p>
+        <p class="caption">الشرح الموجود في المكتبة بالدارجة والمصطلحات بالفرنسية.</p>
+      </div>
+      <a class="button solid" href="/library/">استكشاف المكتبة ←</a>
+    </section>
+
+    <noscript><p class="notice error">فعّل JavaScript في المتصفح للدخول إلى فضاء التعليم.</p></noscript>
+    <p id="status" class="notice" role="status" aria-live="polite" hidden></p>
+    <section id="login-panel" class="login-grid" aria-labelledby="login-title" hidden>
+      <form novalidate id="login-form" class="panel">
+        <div class="icon-tile" aria-hidden="true">↲</div>
+        <h2 id="login-title">دخول للحساب</h2>
+        <p>استعمل الحساب الذي أنشأته لك إدارة المنصة.</p>
+        <label>البريد الإلكتروني<input name="email" type="email" dir="ltr" autocomplete="username" maxlength="254" required></label>
+        <label>كلمة السر<input id="login-password" name="password" type="password" dir="ltr" autocomplete="current-password" minlength="12" maxlength="128" required></label>
+        <button id="show-password" type="button" class="text-button" aria-controls="login-password" aria-pressed="false">إظهار كلمة السر</button>
+        <p class="notice local-error" role="alert" hidden></p>
+        <button class="button solid" type="submit">تسجيل الدخول <span aria-hidden="true">←</span></button>
+      </form>
+      <div class="features">
+        <div><span class="icon-tile" aria-hidden="true">▤</span><span><h3>دروس وفق وتيرتك</h3><p>اقرأ الدروس وارجع إلى الموارد في أي وقت.</p></span></div>
+        <div><span class="icon-tile" aria-hidden="true">◷</span><span><h3>حصص مباشرة</h3><p>تابع مواعيد الحصص وادخل عبر رابط الأستاذ.</p></span></div>
+        <div><span class="icon-tile" aria-hidden="true">✓</span><span><h3>تقدّم محفوظ</h3><p>حدّد الدروس المكتملة وتابع تقدّمك من أي جهاز.</p></span></div>
+      </div>
+    </section>
+
+    <section id="dashboard" class="dashboard" aria-labelledby="desk-title" hidden>
+      <div class="desk-header">
+        <div><h2 id="desk-title" tabindex="-1">فضاء التعليم</h2><p id="desk-summary"></p></div>
+        <div id="teacher-actions" class="actions" hidden>
+          <button id="new-assignment" class="button outline">+ واجب جديد</button>
+          <button id="new-class" class="button outline">برمجة حصة</button>
+          <button id="new-lesson" class="button solid">+ درس جديد</button>
+        </div>
+      </div>
+      <section class="panel work-panel assignments-panel" aria-labelledby="assignments-heading">
+        <div class="section-title"><h3 id="assignments-heading">الواجبات والتصحيح</h3><span id="assignment-count" class="count"></span></div>
+        <p class="caption" id="assignment-help"></p>
+        <div id="assignments" class="assignment-grid"></div>
+      </section>
+      <div class="desk-grid">
+        <section class="panel work-panel" aria-labelledby="lessons-title">
+          <div class="section-title"><h3 id="lessons-title">الدروس</h3><span id="lesson-count" class="count"></span></div>
+          <div id="lessons" class="entries"></div>
+        </section>
+        <section class="panel work-panel" aria-labelledby="classes-title">
+          <div class="section-title"><h3 id="classes-title">الحصص المباشرة</h3><span class="icon-tile small" aria-hidden="true">◷</span></div>
+          <p class="caption">المواعيد حسب التوقيت المحلي لجهازك.</p>
+          <div id="classes" class="entries"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+  <footer class="shell footer"><span dir="ltr">REGAM Academy</span><span>فضاء التعليم عن بعد</span></footer>
+
+  <dialog id="lesson-dialog" aria-labelledby="lesson-title">
+    <div class="dialog-head"><h2 id="lesson-title" tabindex="-1"></h2><button class="button quiet close" type="button" data-close aria-label="إغلاق الدرس">×</button></div>
+    <p id="lesson-subject" class="caption" dir="auto"></p>
+    <div id="lesson-body" class="lesson-body" dir="auto"></div>
+    <p id="lesson-message" class="notice" role="status" hidden></p>
+    <div class="actions">
+      <a id="lesson-resource" class="button outline" target="_blank" rel="noopener noreferrer" hidden>فتح المورد ↗</a>
+      <button id="complete-lesson" class="button solid" type="button" hidden>تحديد الدرس كمكتمل</button>
+    </div>
+  </dialog>
+
+  <dialog id="edit-lesson" aria-labelledby="edit-lesson-title">
+    <div class="dialog-head"><h2 id="edit-lesson-title">درس</h2><button class="button quiet close" type="button" data-close aria-label="إغلاق النافذة">×</button></div>
+    <form novalidate id="lesson-form">
+      <label>عنوان الدرس<input name="title" dir="auto" maxlength="120" required></label>
+      <label>المادة<input name="subject" dir="auto" maxlength="60" placeholder="مثلاً الرياضيات" required></label>
+      <label>ملخّص قصير<textarea name="summary" dir="auto" rows="2" maxlength="280" required></textarea></label>
+      <label>محتوى الدرس<textarea name="body" dir="auto" rows="7" maxlength="12000" required></textarea></label>
+      <label>رابط مورد إضافي (اختياري)<input name="resource" type="url" dir="ltr" maxlength="1000" placeholder="https://"></label>
+      <label class="checkbox"><input name="published" type="checkbox"> نشر الدرس للمتعلمين</label>
+      <p class="notice local-error" role="alert" hidden></p>
+      <button class="button solid" type="submit">حفظ الدرس</button>
+    </form>
+  </dialog>
+
+  <dialog id="edit-class" aria-labelledby="edit-class-title">
+    <div class="dialog-head"><h2 id="edit-class-title">حصة مباشرة</h2><button class="button quiet close" type="button" data-close aria-label="إغلاق النافذة">×</button></div>
+    <form novalidate id="class-form">
+      <label>عنوان الحصة<input name="title" dir="auto" maxlength="120" required></label>
+      <label>الموعد بتوقيت جهازك<input name="starts_at" type="datetime-local" required></label>
+      <label>المدة بالدقائق<input name="duration" type="number" min="15" max="240" value="60" required></label>
+      <label>رابط Zoom أو Meet<input name="meeting_url" type="url" dir="ltr" maxlength="1000" placeholder="https://" required></label>
+      <p class="notice local-error" role="alert" hidden></p>
+      <div class="actions"><button class="button solid" type="submit">حفظ الحصة</button><button id="cancel-class" class="button danger" type="button" hidden>إلغاء الحصة</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="new-assignment-dialog" aria-labelledby="assignment-edit-title">
+    <div class="dialog-head"><h2 id="assignment-edit-title">واجب جديد</h2><button class="button quiet close" type="button" data-close aria-label="إغلاق النافذة">×</button></div>
+    <form id="assignment-form" novalidate>
+      <label>عنوان الواجب<input name="title" dir="auto" maxlength="120" required></label>
+      <label>التعليمات والأسئلة<textarea name="instructions" dir="auto" rows="7" maxlength="12000" required></textarea></label>
+      <label>آخر أجل بتوقيت جهازك (اختياري)<input name="due_at" type="datetime-local"></label>
+      <p class="notice local-error" role="alert" hidden></p>
+      <button class="button solid" type="submit">نشر الواجب</button>
+    </form>
+  </dialog>
+  <dialog id="assignment-dialog" aria-labelledby="assignment-title">
+    <div class="dialog-head"><h2 id="assignment-title" tabindex="-1"></h2><button class="button quiet close" type="button" data-close aria-label="إغلاق الواجب">×</button></div>
+    <p id="assignment-deadline" class="caption"></p>
+    <div id="assignment-instructions" class="lesson-body" dir="auto"></div>
+    <div id="assignment-content"></div>
+  </dialog>
+  <dialog id="discard-dialog" aria-labelledby="discard-title" aria-describedby="discard-description">
+    <h2 id="discard-title">إغلاق التعديلات؟</h2>
+    <p id="discard-description">هناك نص لم يُحفظ. يمكنك العودة لإكماله أو إغلاق النافذة.</p>
+    <div class="actions"><button id="keep-editing" class="button solid" type="button" autofocus>متابعة الكتابة</button><button id="discard-edits" class="button danger" type="button">إغلاق التعديلات</button></div>
+  </dialog>
+</body>
+</html>

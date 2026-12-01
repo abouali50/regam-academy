@@ -38,7 +38,10 @@ domaine existant non géré par le nouvel installateur est toujours refusé.
 ## Ce qui est installé
 
 - Runtime Node.js 24.23.0 isolé sous `/opt/regam-node-v24.23.0`, après vérification
-  SHA256 de l'archive officielle. Le Node global n'est pas remplacé.
+  SHA256 de l'archive officielle. Ses répertoires publics et son binaire ont les
+  droits `0755`, même lorsque l'extraction utilise `umask 077`. Son exécution comme
+  utilisateur non privilégié est vérifiée avant de demander les identifiants.
+  Le Node global n'est pas remplacé et les données privées gardent leurs droits.
 - Code du commit sous `/opt/regam-academy/releases/<commit>` et lien `current`.
 - Base durable `/var/lib/regam-academy/academy.sqlite`, utilisateur `regamacademy`.
 - Service `regam-academy` et sauvegarde quotidienne `regam-academy-backup.timer`,
@@ -88,3 +91,9 @@ Cette première version gère l'installation et la répétition du **même commi
 Elle refuse une mise à jour implicite vers un autre commit ou un autre domaine.
 Une procédure de migration et de sauvegarde dédiée est nécessaire pour une future
 mise à jour de la base.
+
+Pour réparer seulement l'installateur après un arrêt ayant déjà créé son état,
+conservez le `--commit` applicatif enregistré. Téléchargez le helper Python corrigé
+depuis son nouveau commit et exécutez-le directement avec l'ancien `--commit`.
+Le bootstrap `.sh` de l'ancien commit téléchargerait encore l'ancien helper.
+Cette reprise ne change pas la release applicative, son manifeste ou les comptes.

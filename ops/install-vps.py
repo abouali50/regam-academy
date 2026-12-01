@@ -545,6 +545,45 @@ def extract_archive(archive, target, root_name, allow_symlinks=False):
     return Path(target) / root_name
 
 
+def make_runtime_public(runtime, reference=None):
+    """Set traversal only on known public runtime directories, never private data.
+
+    tarfile's data filter deliberately drops directory modes. With umask 077 they
+    become 0700, and copytree preserves those modes. For an existing verified
+    runtime, touch only directory paths present in the verified reference tree.
+    """
+    runtime = Path(runtime)
+    reference = Path(reference) if reference is not None else runtime
+    relative = [Path(".")] + sorted(
+        (path.relative_to(reference) for path in reference.rglob("*")
+         if path.is_dir() and not path.is_symlink()), key=lambda path: len(path.parts))
+    directories = [runtime / path for path in relative]
+    node = runtime / "bin/node"
+    if any(path.is_symlink() or not path.is_dir() for path in directories):
+        raise Stop("Un répertoire du runtime vérifié est absent ou remplacé par un lien.")
+    if node.is_symlink() or not node.is_file():
+        raise Stop("Le binaire du runtime vérifié n'est pas un fichier régulier.")
+    for path in directories:
+        os.chmod(path, 0o755)
+    os.chmod(node, 0o755)
+
+
+def check_runtime_user(node):
+    """Prove execution as an unprivileged user before requesting credentials."""
+    try:
+        pwd.getpwnam(USER)
+        username = USER
+    except KeyError:
+        try:
+            pwd.getpwnam("nobody")
+            username = "nobody"
+        except KeyError as error:
+            raise Stop("Aucun utilisateur non privilégié disponible pour vérifier Node avant la saisie du compte.") from error
+    result = run(["runuser", "-u", username, "--", node, "--version"], cwd="/")
+    if result.stdout.strip() != "v" + NODE_VERSION:
+        raise Stop("Le runtime isolé ne s'exécute pas correctement sous l'utilisateur non privilégié.")
+
+
 def prepare_payload(args, temporary):
     node_tar = temporary / "node.tar.xz"
     say("Téléchargement et vérification de Node.js " + NODE_VERSION + " pour Academy…")
@@ -552,12 +591,16 @@ def prepare_payload(args, temporary):
     if sha(node_tar) != NODE_ARCHIVE_SHA:
         raise Stop("Le contrôle SHA256 du runtime Node a échoué.")
     runtime = extract_archive(node_tar, temporary, f"node-v{NODE_VERSION}-linux-x64", True)
+    make_runtime_public(runtime)
+    # This staging directory contains only verified public software, no secrets.
+    os.chmod(temporary, 0o711)
     if NODE_DIR.exists() or NODE_DIR.is_symlink():
         if NODE_DIR.is_symlink() or not NODE.is_file() or NODE.is_symlink() or sha(NODE) != sha(runtime / "bin/node"):
             raise Stop("Le runtime isolé existant ne correspond pas au binaire officiel vérifié.")
+        make_runtime_public(NODE_DIR, reference=runtime)
+        check_runtime_user(NODE)
     node = runtime / "bin/node"
-    if run([node, "--version"]).stdout.strip() != "v" + NODE_VERSION:
-        raise Stop("Version inattendue du runtime isolé.")
+    check_runtime_user(node)
     app_tar = temporary / "academy.tar.gz"
     say("Téléchargement de REGAM Academy au commit " + args.commit + "…")
     download(f"https://codeload.github.com/{args.repo}/tar.gz/{args.commit}", app_tar)
@@ -724,9 +767,6 @@ def install(args):
         runtime, application = prepare_payload(args, temporary)
         if release.exists() and manifest(release) != manifest(application):
             raise Stop("La release installée a été modifiée. Aucune ressource d'installation modifiée.")
-        # This directory contains only verified public release/runtime files.
-        # The service user needs traversal for its read-only teacher query.
-        os.chmod(temporary, 0o711)
         credentials = None if state and teacher_exists(runtime / "bin/node") else read_credentials(args.name)
         # Record ownership before creating any durable application resources.
         if not state:
@@ -744,6 +784,8 @@ def install(args):
                     os.rename(staged / "runtime", NODE_DIR)
                 finally:
                     shutil.rmtree(staged)
+            make_runtime_public(NODE_DIR, reference=runtime)
+            check_runtime_user(NODE)
             try:
                 account = pwd.getpwnam(USER)
             except KeyError:

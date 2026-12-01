@@ -67,6 +67,7 @@ def session_cookie(context):
 
 def screenshot(page, directory, name):
     if directory:
+        page.evaluate("window.scrollTo(0, 0)")
         page.screenshot(path=str(directory / (name + ".png")), full_page=True)
 
 

@@ -36,8 +36,7 @@ jobs:
           npm run check
           npm test
       - name: Check managed deployment helpers
-        run: |
-          if [ -f ops/test-update-vps.py ]; then python3 ops/test-update-vps.py; fi
+        run: python3 -B ops/test-update-vps.py
       - name: Install browser test driver
         run: python3 -m pip install playwright==1.62.0
       - name: Exercise teacher and student language flows

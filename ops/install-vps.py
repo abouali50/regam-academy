@@ -267,6 +267,41 @@ def active_caddy():
         connection.close()
 
 
+def same_caddy_config(left, right):
+    """Compare only file_server.hide as unordered; leave every other list ordered.
+
+    Caddy 2.6 builds these OR-matched paths from a Go map. Work on copies so the
+    original active JSON remains untouched for an exact rollback snapshot.
+    """
+    def comparable(value):
+        if isinstance(value, dict):
+            result = {key: comparable(child) for key, child in value.items()}
+            hide = result.get("hide")
+            if (result.get("handler") == "file_server" and isinstance(hide, list)
+                    and all(isinstance(item, str) for item in hide)):
+                result["hide"] = sorted(hide)
+            return result
+        if isinstance(value, list):
+            return [comparable(child) for child in value]
+        return value
+    return comparable(left) == comparable(right)
+
+
+def remap_caddy_source(config, temporary, original):
+    """Replace only the candidate's exact auto-hidden source path."""
+    def visit(value):
+        if isinstance(value, dict):
+            result = {key: visit(child) for key, child in value.items()}
+            if result.get("handler") == "file_server" and isinstance(result.get("hide"), list):
+                result["hide"] = [str(original) if item == str(temporary) else item
+                                  for item in result["hide"]]
+            return result
+        if isinstance(value, list):
+            return [visit(child) for child in value]
+        return value
+    return visit(config)
+
+
 def adapt_caddy_text(text):
     # Older Caddy releases treat "-" as a literal filename. An adjacent file
     # preserves the native resolution of relative and nested imports. Check the
@@ -287,18 +322,18 @@ def adapt_caddy_text(text):
                 candidate.flush()
                 os.fsync(candidate.fileno())
             try:
-                unaffected = adapt(CADDY_FILE) == reference
+                unaffected = same_caddy_config(adapt(CADDY_FILE), reference)
             except Stop:
                 unaffected = False
             if CADDY_FILE.read_bytes() != original:
                 raise Stop("Le Caddyfile a changé pendant sa validation.")
             if unaffected:
-                return adapt(Path(name))
+                return remap_caddy_source(adapt(Path(name)), name, CADDY_FILE)
         finally:
             os.unlink(name)
         # A captured candidate has now been removed. Recheck the real inputs
         # before retrying, so an unrelated file/import change cannot be hidden.
-        if CADDY_FILE.read_bytes() != original or adapt(CADDY_FILE) != reference:
+        if CADDY_FILE.read_bytes() != original or not same_caddy_config(adapt(CADDY_FILE), reference):
             raise Stop("La configuration Caddy a changé pendant sa validation.")
     raise Stop("Les imports Caddy capturent les noms temporaires de validation. Aucun fichier de configuration publié.")
 
@@ -313,8 +348,9 @@ def caddy_plan(domain, port, managed, replace_static=False):
         raise Stop("Caddy doit déjà être actif. Ses autres sites ne sont pas démarrés ou modifiés ici.")
     original = CADDY_FILE.read_bytes()
     text = original.decode("utf-8")
-    original_json = adapt_caddy_text(text)
-    if active_caddy() != original_json:
+    disk_json = adapt_caddy_text(text)
+    original_json = active_caddy()  # Keep the actual active JSON, including its raw hide order.
+    if not same_caddy_config(original_json, disk_json):
         raise Stop("Caddy actif diffère du fichier sur disque. Refus de remplacer des routes actives.")
     base = base_caddy(text, domain, port, managed)
     collisions = matching_hosts(adapt_caddy_text(base), domain)
@@ -758,9 +794,9 @@ def install(args):
             if not local_health(args.domain, args.port):
                 raise Stop("Le serveur Academy ne répond pas correctement au contrôle local.")
             # Recheck both the disk and the active configuration immediately before publication.
-            if CADDY_FILE.read_bytes() != plan["original"] or active_caddy() != plan["original_json"]:
+            if CADDY_FILE.read_bytes() != plan["original"] or not same_caddy_config(active_caddy(), plan["original_json"]):
                 raise Stop("Caddy a changé pendant l'installation. Publication interrompue.")
-            if adapt_caddy_text(CADDY_FILE.read_text()) != plan["original_json"]:
+            if not same_caddy_config(adapt_caddy_text(CADDY_FILE.read_text()), plan["original_json"]):
                 raise Stop("Un import Caddy a changé pendant l'installation.")
             verify_static_proof(plan.get("static_migration"))
             stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -772,7 +808,7 @@ def install(args):
             publication_attempted = True
             atomic_write(CADDY_FILE, plan["candidate"], stat.S_IMODE(meta.st_mode), (meta.st_uid, meta.st_gid))
             run(["systemctl", "reload", "caddy"])
-            if active_caddy() != plan["candidate_json"] or not local_health(args.domain, args.port, 3):
+            if not same_caddy_config(active_caddy(), plan["candidate_json"]) or not local_health(args.domain, args.port, 3):
                 raise Stop("La vérification après rechargement Caddy a échoué.")
             network = network_status(args.domain)
             if network["ready"] and not public_health(args.domain):
@@ -789,13 +825,15 @@ def install(args):
                 try:
                     disk = CADDY_FILE.read_bytes()
                     live = active_caddy()
-                    if disk not in (plan["candidate"], plan["original"]) or live not in (plan["candidate_json"], plan["original_json"]):
+                    if (disk not in (plan["candidate"], plan["original"])
+                            or not any(same_caddy_config(live, expected)
+                                       for expected in (plan["candidate_json"], plan["original_json"]))):
                         raise Stop("Caddy a été modifié par une autre opération; cette configuration n'est pas écrasée.")
                     meta = plan["stat"]
                     atomic_write(CADDY_FILE, plan["original"], stat.S_IMODE(meta.st_mode), (meta.st_uid, meta.st_gid))
                     # Reload the exact pre-install JSON snapshot, including imported routes.
                     run(["caddy", "reload", "--config", snapshot])
-                    if active_caddy() != plan["original_json"]:
+                    if not same_caddy_config(active_caddy(), plan["original_json"]):
                         raise Stop("Le retour à la configuration Caddy précédente n'est pas confirmé.")
                     say("Configuration Caddy précédente restaurée et vérifiée.")
                 except Exception as error:

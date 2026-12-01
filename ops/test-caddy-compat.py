@@ -5,6 +5,7 @@ Usage: python3 ops/test-caddy-compat.py /path/to/caddy
 The reported regression is reproducible with official Caddy v2.6.2.
 """
 import importlib.util
+import copy
 import json
 import os
 from pathlib import Path
@@ -68,15 +69,22 @@ class CaddyCompatibility(unittest.TestCase):
     def test_relative_absolute_nested_and_valid_candidate(self):
         (self.root / "sites").mkdir()
         (self.root / "snippets").mkdir()
-        (self.root / "snippets/reply").write_text('respond "nested"\n')
+        (self.root / "snippets/reply").write_text('header X-Test nested\n')
         (self.root / "sites/relative.caddy").write_text(
-            'http://relative.test:18081 {\n import ../snippets/reply\n}\n')
+            f'http://relative.test:18081 {{\n root * {self.root}\n'
+            ' import ../snippets/reply\n file_server {\n hide import-z import-a\n }\n}\n')
         absolute = self.root / "absolute.caddy"
-        absolute.write_text('http://absolute.test:18082 {\n respond "absolute"\n}\n')
-        text = f'import sites/*.caddy\nimport "{absolute}"\n'
+        absolute.write_text(f'http://absolute.test:18082 {{\n root * {self.root}\n file_server\n}}\n')
+        text = (f'import sites/*.caddy\nimport "{absolute}"\n'
+                f'http://main.test:18080 {{\n root * {self.root}\n'
+                ' file_server {\n hide main-z main-a\n }\n}\n')
         self.config.write_text(text)
         before = self.snapshot()
-        self.assertEqual(installer.adapt_caddy_text(text), self.direct())
+        adapted_original = installer.adapt_caddy_text(text)
+        self.assertTrue(installer.same_caddy_config(adapted_original, self.direct()))
+        self.assertNotIn(".regam-caddy-check-", json.dumps(adapted_original))
+        self.assertIn(str(self.config), json.dumps(adapted_original))
+        self.assertIn(str(absolute), json.dumps(adapted_original))
         candidate = text + '\nhttp://new-academy.test:18083 {\n respond "candidate"\n}\n'
         adapted = installer.adapt_caddy_text(candidate)
         with tempfile.TemporaryDirectory(prefix="regam-json-check-") as temporary:
@@ -86,10 +94,10 @@ class CaddyCompatibility(unittest.TestCase):
         self.assertEqual(self.snapshot(), before)
 
     def test_glob_capture_retries_after_cleanup(self):
-        text = 'import .*\nhttp://kept.test:18084 {\n respond "kept"\n}\n'
+        text = 'import .*\nhttp://kept.test:18084 {\n file_server\n}\n'
         self.config.write_text(text)
         before = self.snapshot()
-        self.assertEqual(installer.adapt_caddy_text(text), self.direct())
+        self.assertTrue(installer.same_caddy_config(installer.adapt_caddy_text(text), self.direct()))
         self.assertTrue(self.hidden_seen)
         self.assertTrue(self.candidates[-1].startswith("regam-caddy-check-"))
         self.assertEqual(self.snapshot(), before)
@@ -103,6 +111,41 @@ class CaddyCompatibility(unittest.TestCase):
             installer.adapt_caddy_text(text)
         self.assertEqual(self.snapshot(), before)
         self.direct()
+
+    def test_only_exact_candidate_hide_path_is_remapped(self):
+        temporary = "/etc/caddy/.regam-caddy-check-example"
+        original = "/etc/caddy/Caddyfile"
+        source = {"handle": [
+            {"handler": "file_server", "hide": [temporary, temporary + "/child", "secret"], "root": temporary},
+            {"handler": "reverse_proxy", "hide": [temporary], "upstreams": [{"dial": temporary}]},
+        ]}
+        before = copy.deepcopy(source)
+        expected = copy.deepcopy(source)
+        expected["handle"][0]["hide"][0] = original
+        self.assertEqual(installer.remap_caddy_source(source, temporary, original), expected)
+        self.assertEqual(source, before)
+
+    def test_comparison_ignores_only_file_server_hide_order(self):
+        left = {"handle": [{"handler": "file_server", "hide": ["private-b", "private-a"]}]}
+        raw = json.dumps(left)
+        right = copy.deepcopy(left)
+        right["handle"][0]["hide"].reverse()
+        self.assertTrue(installer.same_caddy_config(left, right))
+        self.assertEqual(json.dumps(left), raw)
+        right["handle"][0]["hide"][0] = "different-value"
+        self.assertFalse(installer.same_caddy_config(left, right))
+        for field in ("routes", "handle", "upstreams"):
+            one = {field: [{"value": "first"}, {"value": "second"}]}
+            two = copy.deepcopy(one)
+            two[field].reverse()
+            self.assertFalse(installer.same_caddy_config(one, two), field)
+        one = {"tls": {"automation": {"policies": [{"subjects": ["a.test"]}, {"subjects": ["b.test"]}]}}}
+        two = copy.deepcopy(one)
+        two["tls"]["automation"]["policies"].reverse()
+        self.assertFalse(installer.same_caddy_config(one, two))
+        self.assertFalse(installer.same_caddy_config(
+            {"handler": "another_module", "hide": ["a", "b"]},
+            {"handler": "another_module", "hide": ["b", "a"]}))
 
 
 if __name__ == "__main__":

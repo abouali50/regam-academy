@@ -72,6 +72,13 @@ par un import glob. Dans ce cas, le fichier est supprimé avant l'essai d'un aut
 nom. Aucun service n'est rechargé pour ces contrôles et les candidats sont toujours
 supprimés.
 
+Caddy ajoute automatiquement le chemin de son fichier source dans
+`file_server.hide`. Pour le candidat uniquement, son chemin temporaire exact est
+remplacé par celui du vrai Caddyfile dans ce seul champ. Les comparaisons ignorent
+uniquement l'ordre des listes `file_server.hide`, que certaines versions de Caddy
+produisent dans un ordre variable. Toute autre différence reste contrôlée. Le JSON
+actif brut est conservé sans normalisation pour la sauvegarde et le rollback.
+
 Si le DNS ne pointe pas vers ce VPS, le serveur est installé mais l'installateur
 indique clairement que le site public n'est pas encore vérifié. Il affiche l'adresse
 IPv4 nécessaire pour l'enregistrement A et signale un éventuel AAAA incohérent.

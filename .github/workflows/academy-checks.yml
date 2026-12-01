@@ -1,0 +1,54 @@
+name: Academy checks
+
+on:
+  push:
+    branches:
+      - main
+      - codex/academy-languages
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: academy-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  account-and-languages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Check JavaScript and account behavior
+        run: |
+          npm run check
+          npm test
+      - name: Check managed deployment helpers
+        run: |
+          if [ -f ops/test-update-vps.py ]; then python3 ops/test-update-vps.py; fi
+      - name: Install browser test driver
+        run: python3 -m pip install playwright==1.62.0
+      - name: Exercise teacher and student language flows
+        env:
+          REGAM_TEST_CHROMIUM: /usr/bin/google-chrome
+        run: python3 tests/academy-languages.browser.py --screenshots "$RUNNER_TEMP/academy-language-screenshots"
+      - name: Save review screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: academy-language-screenshots
+          path: ${{ runner.temp }}/academy-language-screenshots
+          if-no-files-found: ignore
+          retention-days: 7

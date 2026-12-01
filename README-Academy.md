@@ -31,7 +31,9 @@ L’accès aux devoirs reprend le fonctionnement de v0.5. Tous les élèves du p
 
 ## Langues et vidéos
 
-L’interface du compte est en arabe classique. La bibliothèque conserve le contenu existant en darija et les termes français. Sa progression et ses favoris sont stockés dans le navigateur. La progression des cours du professeur, les devoirs et les notes sont stockés dans la base du compte.
+L’interface du compte propose l’arabe, le français et l’anglais. Le sélecteur est accessible dans l’en-tête et dans les fenêtres de saisie. Il conserve la connexion, les brouillons ouverts et le choix de langue dans le navigateur. On peut aussi utiliser `/academy?lang=ar`, `/academy?lang=fr` ou `/academy?lang=en`.
+
+Les textes rédigés par les utilisateurs restent dans leur langue d’origine. La bibliothèque conserve le contenu existant en darija et les termes français. Sa progression et ses favoris sont stockés dans le navigateur. La progression des cours du professeur, les devoirs et les notes sont stockés dans la base du compte.
 
 La bibliothèque contient 31 vidéos. Sept ont une piste audio. Les 24 autres sont des explications visuelles muettes, identifiées dans la bibliothèque. Les versions complètes en arabe classique, français et anglais ainsi que leur narration restent à produire.
 

@@ -2,11 +2,28 @@
 
 const $ = (id) => document.getElementById(id);
 const apiRoot = "/api/academy";
-const dateLabel = new Intl.DateTimeFormat("ar-MA", { dateStyle: "medium", timeStyle: "short" });
+const I18n = globalThis.AcademyI18n;
+const tr = I18n.ref;
+const setText = I18n.setText;
+I18n.initialize();
+setText($("library-description"), tr("library.description", () => ({ lessons: I18n.number(25), exercises: I18n.number(75) })));
+
+class LocalizedError extends Error {
+  constructor(translation) {
+    super(I18n.translate(translation.key, translation.values));
+    this.translation = translation;
+  }
+}
+function errorMessage(error) {
+  if (error.translation) return error.translation;
+  if (error instanceof TypeError || error.name === "TimeoutError") return tr("error.network");
+  return error.message || tr("error.internal_error");
+}
 let user = null;
 let activeLesson = 0;
 let editingLesson = 0;
 let editingClass = 0;
+let confirmingClassCancellation = false;
 let dashboardVersion = 0;
 
 async function api(path, method = "GET", data) {
@@ -15,13 +32,15 @@ async function api(path, method = "GET", data) {
     body: data ? JSON.stringify(data) : undefined,
     signal: AbortSignal.timeout(15000),
   });
-  const value = await response.json();
+  let value;
+  try { value = await response.json(); }
+  catch { throw new LocalizedError(tr("error.invalid_response", { status: response.status })); }
   if (!response.ok) {
     if (response.status === 401 && user) {
-      message("انتهت الجلسة. انسخ النص الذي تعمل عليه ثم سجّل الدخول في نافذة أخرى.", $("status"), true);
-      throw new Error("انتهت الجلسة. احتفظ بنسخة من النص وسجّل الدخول في نافذة أخرى ثم حاول مجدداً.");
+      message(tr("error.session_notice"), $("status"), true);
+      throw new LocalizedError(tr("error.session_expired"));
     }
-    throw new Error(value.error || "حدث خطأ. حاول مجدداً.");
+    throw new LocalizedError(I18n.apiError(value, response.status));
   }
   return value;
 }
@@ -29,7 +48,7 @@ async function api(path, method = "GET", data) {
 function make(tag, className, value) {
   const node = document.createElement(tag);
   if (className) node.className = className;
-  if (value) node.textContent = value;
+  if (value !== undefined) setText(node, value);
   return node;
 }
 
@@ -49,7 +68,7 @@ function externalLink(label, href) {
 }
 
 function message(text, target = $("status"), error = false) {
-  target.textContent = text;
+  setText(target, text);
   target.hidden = !text;
   target.classList.toggle("error", error);
 }
@@ -62,7 +81,7 @@ async function perform(control, work, feedback = $("status")) {
     await work();
   } catch (error) {
     const target = feedback.closest("dialog") && !feedback.closest("dialog").open ? $("status") : feedback;
-    message((error instanceof TypeError || error.name === "TimeoutError") ? "تعذر الاتصال. تحقق من الشبكة ثم حاول مجدداً." : error.message, target, true);
+    message(errorMessage(error), target, true);
   } finally {
     control.disabled = false;
     control.removeAttribute("aria-busy");
@@ -76,23 +95,23 @@ function displayUser(account) {
   $("login-panel").hidden = Boolean(user);
   $("dashboard").hidden = !user;
   $("teacher-actions").hidden = user?.role !== "teacher";
-  $("hero-context").textContent = !user ? "التعلّم عن بعد" : user.role === "teacher" ? "فضاء الأستاذ" : "فضاء التلميذ";
-  $("hero-title").textContent = user ? "مرحباً، " + user.name : "تعلّم اليوم. تقدّم كل يوم.";
-  $("hero-description").textContent = !user ? "دروس الرياضيات، حصص مباشرة وواجبات مصحّحة. مسار تعلّم يجمعك بأستاذك."
-    : user.role === "teacher" ? "انشر الدروس، برمج الحصص وتابع أجوبة المتعلمين." : "دروسك، واجباتك وتقدّمك في فضاء واحد.";
+  setText($("hero-context"), !user ? tr("hero.context") : user.role === "teacher" ? tr("hero.teacher") : tr("hero.student"));
+  setText($("hero-title"), user ? tr("hero.welcome", { name: "\u2068" + user.name + "\u2069" }) : tr("hero.title"));
+  setText($("hero-description"), !user ? tr("hero.description")
+    : user.role === "teacher" ? tr("hero.teacherDescription") : tr("hero.studentDescription"));
   $("hero-action").href = user ? "#dashboard" : "#login-panel";
-  $("hero-action").firstChild.textContent = user ? "فضاء التعلّم " : "دخول إلى حسابي ";
+  setText($("hero-action-label"), user ? tr("hero.dashboard") : tr("hero.login"));
   $("lessons").replaceChildren();
   $("classes").replaceChildren();
   $("assignments").replaceChildren();
-  $("assignment-count").textContent = "";
-  $("lesson-count").textContent = "";
-  $("desk-summary").textContent = "";
+  setText($("assignment-count"), "");
+  setText($("lesson-count"), "");
+  setText($("desk-summary"), "");
   if (user) {
-    $("assignment-help").textContent = user.role === "teacher" ? "واجباتك وأجوبة المتعلمين. النقطة من 0 إلى 20." : "سلّم إجابتك وتابع تصحيح الأستاذ. يمكنك تعديلها خلال فترة استقبال الأجوبة.";
-    $("assignments").append(make("p", "empty", "جار تحميل الواجبات…"));
-    $("lessons").append(make("p", "empty", "جار تحميل الدروس…"));
-    $("classes").append(make("p", "empty", "جار تحميل المواعيد…"));
+    setText($("assignment-help"), user.role === "teacher" ? tr("dashboard.teacherHelp") : tr("dashboard.studentHelp"));
+    $("assignments").append(make("p", "empty", tr("dashboard.loadingAssignments")));
+    $("lessons").append(make("p", "empty", tr("dashboard.loadingLessons")));
+    $("classes").append(make("p", "empty", tr("dashboard.loadingClasses")));
   } else {
     document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close());
   }
@@ -100,11 +119,11 @@ function displayUser(account) {
 
 function renderLessons(lessons) {
   const isTeacher = user.role === "teacher";
-  $("lesson-count").textContent = lessons.length.toLocaleString("ar-MA");
+  setText($("lesson-count"), tr("count", () => ({ count: I18n.number(lessons.length) })));
   const completed = lessons.filter((lesson) => lesson.completed_at).length;
-  $("desk-summary").textContent = isTeacher
-    ? "الدروس المنشورة: " + lessons.filter((lesson) => lesson.published).length
-    : "الدروس المكتملة: " + completed + " من " + lessons.length;
+  setText($("desk-summary"), isTeacher
+    ? tr("dashboard.published", () => ({ count: I18n.number(lessons.filter((lesson) => lesson.published).length) }))
+    : tr("dashboard.completed", () => ({ completed: I18n.number(completed), total: I18n.number(lessons.length) })));
   const entries = lessons.map((lesson) => {
     const card = make("article", "entry");
     const badges = make("div", "badges");
@@ -113,18 +132,18 @@ function renderLessons(lessons) {
     badges.append(subject);
     if (isTeacher || lesson.completed_at) {
       const done = isTeacher ? lesson.published : lesson.completed_at;
-      badges.append(make("span", done ? "badge done" : "badge", isTeacher ? (done ? "منشور" : "مسودّة") : "مكتمل"));
+      badges.append(make("span", done ? "badge done" : "badge", isTeacher ? (done ? tr("lesson.published") : tr("lesson.draft")) : tr("lesson.completed")));
     }
     const title = make("h4", "", lesson.title);
     const summary = make("p", "caption", lesson.summary);
     title.dir = summary.dir = "auto";
     const actions = make("div", "actions");
-    actions.append(action("فتح الدرس", () => openLesson(lesson.id)));
-    if (isTeacher) actions.append(action("تعديل", () => openEditor(lesson.id)));
+    actions.append(action(tr("lesson.open"), () => openLesson(lesson.id)));
+    if (isTeacher) actions.append(action(tr("edit"), () => openEditor(lesson.id)));
     card.append(badges, title, summary, actions);
     return card;
   });
-  $("lessons").replaceChildren(...(entries.length ? entries : [make("p", "empty", isTeacher ? "أضف أول درس عبر زر «درس جديد»." : "ستظهر الدروس هنا عندما ينشرها الأستاذ.")]));
+  $("lessons").replaceChildren(...(entries.length ? entries : [make("p", "empty", isTeacher ? tr("lesson.emptyTeacher") : tr("lesson.emptyStudent"))]));
 }
 
 function renderClasses(classes) {
@@ -134,18 +153,18 @@ function renderClasses(classes) {
     const card = make("article", "entry");
     const title = make("h4", "", item.title);
     title.dir = "auto";
-    const time = make("time", "caption", dateLabel.format(new Date(item.starts_at)) + " · " + item.duration + " دقيقة");
+    const time = make("time", "caption", tr("class.time", () => ({ date: I18n.date(item.starts_at), minutes: I18n.number(item.duration) })));
     time.dateTime = item.starts_at;
     const actions = make("div", "actions");
-    actions.append(externalLink("رابط الحصة ↗", item.meeting_url));
+    actions.append(externalLink(tr("class.link"), item.meeting_url));
     if (isTeacher) {
-      if (Date.parse(item.starts_at) > now) actions.append(action("تعديل", () => editClass(item)));
-      if (Date.parse(item.starts_at) <= now) actions.append(make("span", "badge", "فات موعد البداية"));
+      if (Date.parse(item.starts_at) > now) actions.append(action(tr("edit"), () => editClass(item)));
+      if (Date.parse(item.starts_at) <= now) actions.append(make("span", "badge", tr("class.past")));
     }
     card.append(title, time, actions);
     return card;
   });
-  $("classes").replaceChildren(...(entries.length ? entries : [make("p", "empty", isTeacher ? "برمج حصة ليظهر موعدها هنا." : "لا توجد حصص مبرمجة حالياً.")]));
+  $("classes").replaceChildren(...(entries.length ? entries : [make("p", "empty", isTeacher ? tr("class.emptyTeacher") : tr("class.emptyStudent"))]));
 }
 
 async function refreshDashboard() {
@@ -158,7 +177,7 @@ async function refreshDashboard() {
     renderAssignments(data.assignments || []);
   } catch (error) {
     if (version !== dashboardVersion || !user) throw error;
-    $("lessons").replaceChildren(action("إعادة تحميل الفضاء", refreshDashboard));
+    $("lessons").replaceChildren(action(tr("dashboard.retry"), refreshDashboard));
     $("classes").replaceChildren();
     $("assignments").replaceChildren();
     throw error;
@@ -178,7 +197,7 @@ async function openLesson(id) {
   if (lesson.resource) resource.href = lesson.resource;
   else resource.removeAttribute("href");
   $("complete-lesson").hidden = user.role !== "student" || Boolean(lesson.completed_at);
-  message(lesson.completed_at ? "هذا الدرس مسجّل كمكتمل." : "", $("lesson-message"));
+  message(lesson.completed_at ? tr("lesson.alreadyCompleted") : "", $("lesson-message"));
   $("lesson-dialog").showModal();
   $("lesson-title").focus();
 }
@@ -194,7 +213,7 @@ async function openEditor(id = 0) {
     for (const name of ["title", "subject", "summary", "body", "resource"]) form.elements[name].value = lesson[name];
     form.elements.published.checked = Boolean(lesson.published);
   }
-  $("edit-lesson-title").textContent = id ? "تعديل الدرس" : "درس جديد";
+  setText($("edit-lesson-title"), id ? tr("lesson.edit") : tr("lesson.new"));
   markSaved(form);
   $("edit-lesson").showModal();
 }
@@ -212,9 +231,10 @@ function editClass(item) {
     form.elements.duration.value = item.duration;
     form.elements.meeting_url.value = item.meeting_url;
   }
-  $("edit-class-title").textContent = item ? "تعديل الحصة" : "برمجة حصة";
+  setText($("edit-class-title"), item ? tr("class.edit") : tr("class.schedule"));
   $("cancel-class").hidden = !item;
-  $("cancel-class").textContent = "إلغاء الحصة";
+  confirmingClassCancellation = false;
+  setText($("cancel-class"), tr("class.cancel"));
   markSaved(form);
   $("edit-class").showModal();
 }
@@ -236,7 +256,7 @@ submit("login-form", async (formData, form) => {
   try {
     await refreshDashboard();
   } catch (error) {
-    message(error.message, $("status"), true);
+    message(errorMessage(error), $("status"), true);
   }
 });
 
@@ -246,42 +266,43 @@ submit("lesson-form", async (formData, form) => {
   });
   $("edit-lesson").close();
   await refreshDashboard();
-  message(form.elements.published.checked ? "تم نشر الدرس." : "تم حفظ مسودّة الدرس.");
+  message(form.elements.published.checked ? tr("lesson.publishedNotice") : tr("lesson.draftSaved"));
 });
 
 submit("class-form", async (formData) => {
   const local = new Date(formData.starts_at);
-  if (!Number.isFinite(local.getTime())) throw new Error("اختر تاريخاً وساعة صالحين.");
+  if (!Number.isFinite(local.getTime())) throw new LocalizedError(tr("validation.date"));
   await api(editingClass ? "/classes/" + editingClass : "/classes", editingClass ? "PUT" : "POST", {
     ...formData, starts_at: local.toISOString(),
   });
   $("edit-class").close();
   await refreshDashboard();
-  message("تم حفظ موعد الحصة.");
+  message(tr("class.saved"));
 });
 
 $("complete-lesson").addEventListener("click", (event) => perform(event.currentTarget, async () => {
   await api("/lessons/" + activeLesson + "/complete", "POST");
   $("complete-lesson").hidden = true;
-  message("تم حفظ تقدّمك.", $("lesson-message"));
+  message(tr("lesson.progressSaved"), $("lesson-message"));
   try {
     await refreshDashboard();
   } catch (error) {
-    message(error.message, $("status"), true);
+    message(errorMessage(error), $("status"), true);
   }
 }, $("lesson-message")));
 
 $("cancel-class").addEventListener("click", (event) => {
   const button = event.currentTarget;
-  if (button.textContent === "إلغاء الحصة") {
-    button.textContent = "تأكيد إلغاء الحصة";
+  if (!confirmingClassCancellation) {
+    confirmingClassCancellation = true;
+    setText(button, tr("class.confirmCancel"));
     return;
   }
   perform(button, async () => {
     await api("/classes/" + editingClass, "DELETE");
     $("edit-class").close();
     await refreshDashboard();
-    message("تم إلغاء الحصة.");
+    message(tr("class.cancelled"));
   }, $("class-form").querySelector(".local-error"));
 });
 
@@ -301,7 +322,7 @@ document.querySelectorAll("[data-close]").forEach((button) => button.addEventLis
     if (user) await refreshDashboard();
   } catch (error) {
     if (!user) displayUser(null);
-    message("تعذر الاتصال بالمنصة. حدّث الصفحة وحاول مجدداً.", $("status"), true);
+    message(errorMessage(error), $("status"), true);
   }
 })();
 
@@ -358,10 +379,11 @@ function validateForm(form) {
   feedback.id = feedbackId;
   invalid.setAttribute("aria-invalid", "true");
   invalid.setAttribute("aria-describedby", feedbackId);
-  message(invalid.type === "email" ? "أدخل بريداً إلكترونياً صالحاً." :
-    invalid.validity.tooShort ? "كلمة السر تحتاج إلى 12 حرفاً على الأقل." :
-    invalid.type === "number" ? "أدخل نقطة صحيحة من 0 إلى 20." :
-    "راجع هذه الخانة وأكمل المعلومات المطلوبة.", feedback, true);
+  message(invalid.type === "email" ? tr("validation.email") :
+    invalid.validity.tooShort ? tr("validation.password") :
+    invalid.name === "duration" ? tr("validation.duration") :
+    invalid.type === "number" ? tr("error.invalid_score") :
+    tr("validation.field"), feedback, true);
   invalid.focus();
   return false;
 }
@@ -370,30 +392,30 @@ $("show-password").addEventListener("click", () => {
   const field = $("login-password");
   const show = field.type === "password";
   field.type = show ? "text" : "password";
-  $("show-password").textContent = show ? "إخفاء كلمة السر" : "إظهار كلمة السر";
+  setText($("show-password"), show ? tr("login.hidePassword") : tr("login.showPassword"));
   $("show-password").setAttribute("aria-pressed", String(show));
 });
 
 function renderAssignments(assignments) {
-  $("assignment-count").textContent = assignments.length.toLocaleString("ar-MA");
+  setText($("assignment-count"), tr("count", () => ({ count: I18n.number(assignments.length) })));
   const teacher = user.role === "teacher";
   const cards = assignments.map((item) => {
     const card = make("article", "entry");
     const title = make("h4", "", item.title);
     title.dir = "auto";
     const closed = item.closed || Boolean(item.due_at && Date.parse(item.due_at) <= Date.now());
-    const badge = make("span", "badge", closed ? "انتهى الاستقبال" : "مفتوح");
+    const badge = make("span", "badge", closed ? tr("assignment.closed") : tr("assignment.open"));
     const text = teacher
-      ? "الأجوبة المسلّمة: " + item.submitted_count + " · المصحّحة: " + item.graded_count
-      : item.score !== null && item.score !== undefined ? "نقطتك: " + item.score + " / 20"
-      : item.submitted_at ? "تم التسليم · في انتظار التصحيح" : "في انتظار إجابتك";
-    const date = make("span", "caption due-date", item.due_at ? "آخر أجل: " + dateLabel.format(new Date(item.due_at)) : "دون أجل محدد");
+      ? tr("assignment.stats", () => ({ submitted: I18n.number(item.submitted_count), graded: I18n.number(item.graded_count) }))
+      : item.score !== null && item.score !== undefined ? tr("assignment.score", () => ({ score: I18n.number(item.score), maximum: I18n.number(20) }))
+      : item.submitted_at ? tr("assignment.awaitingGrade") : tr("assignment.awaitingAnswer");
+    const date = make("span", "caption due-date", item.due_at ? tr("assignment.deadline", () => ({ date: I18n.date(item.due_at) })) : tr("assignment.noDeadline"));
     const actions = make("div", "actions");
-    actions.append(action(teacher ? "الأجوبة والتصحيح" : "فتح الواجب", () => openAssignment(item.id)));
+    actions.append(action(teacher ? tr("assignment.review") : tr("assignment.view"), () => openAssignment(item.id)));
     card.append(badge, title, make("p", "caption", text), date, actions);
     return card;
   });
-  $("assignments").replaceChildren(...(cards.length ? cards : [make("p", "empty", teacher ? "أنشئ أول واجب عبر زر «واجب جديد»." : "ستظهر الواجبات هنا عند نشرها من الأستاذ.")]));
+  $("assignments").replaceChildren(...(cards.length ? cards : [make("p", "empty", teacher ? tr("assignment.emptyTeacher") : tr("assignment.emptyStudent"))]));
 }
 
 function localForm(id) {
@@ -404,7 +426,8 @@ function localForm(id) {
 }
 
 function inputField(label, name, value, { type = "text", rows, required = true, maxLength, min, max } = {}) {
-  const wrapper = make("label", "", label);
+  const wrapper = make("label");
+  wrapper.append(make("span", "", label));
   const input = make(rows ? "textarea" : "input");
   input.name = name;
   input.value = value ?? "";
@@ -447,39 +470,41 @@ async function openAssignment(id) {
   $("assignment-title").textContent = assignment.title;
   $("assignment-title").dir = "auto";
   $("assignment-instructions").textContent = assignment.instructions;
-  $("assignment-deadline").textContent = assignment.due_at ? "آخر أجل: " + dateLabel.format(new Date(assignment.due_at)) : "دون أجل محدد";
+  setText($("assignment-deadline"), assignment.due_at ? tr("assignment.deadline", () => ({ date: I18n.date(assignment.due_at) })) : tr("assignment.noDeadline"));
   const content = $("assignment-content");
   content.replaceChildren();
   const closed = assignment.closed || Boolean(assignment.due_at && Date.parse(assignment.due_at) <= Date.now());
   if (user.role === "teacher") {
-    const status = action(assignment.closed ? "فتح استقبال الأجوبة" : "إغلاق استقبال الأجوبة", async () => {
+    const status = action(assignment.closed ? tr("assignment.reopen") : tr("assignment.close"), async () => {
       await api("/assignments/" + id + "/status", "POST", { closed: !assignment.closed });
       assignment.closed = !assignment.closed;
-      status.textContent = assignment.closed ? "فتح استقبال الأجوبة" : "إغلاق استقبال الأجوبة";
+      setText(status, assignment.closed ? tr("assignment.reopen") : tr("assignment.close"));
       await refreshDashboard();
     });
     content.append(status);
-    if (!assignment.submissions.length) content.append(make("p", "empty", "لم يتم تسليم أجوبة بعد."));
+    if (!assignment.submissions.length) content.append(make("p", "empty", tr("assignment.noSubmissions")));
     for (const submission of assignment.submissions) {
       const card = make("article", "grade-card");
       card.append(make("h3", "", submission.student_name),
-        make("p", "caption", "تم التسليم: " + dateLabel.format(new Date(submission.submitted_at))),
+        make("p", "caption", tr("assignment.submittedAt", () => ({ date: I18n.date(submission.submitted_at) }))),
         make("p", "answer-text", submission.answer));
+      card.querySelector("h3").dir = "auto";
+      card.querySelector(".answer-text").dir = "auto";
       const form = localForm("grade-" + submission.student_id);
-      form.append(inputField("النقطة من 20", "score", submission.score, { type: "number", min: 0, max: 20 }),
-        inputField("ملاحظات التصحيح (اختيارية)", "feedback", submission.feedback, { rows: 3, maxLength: 4000, required: false }));
+      form.append(inputField(tr("assignment.gradeLabel"), "score", submission.score, { type: "number", min: 0, max: 20 }),
+        inputField(tr("assignment.feedback"), "feedback", submission.feedback, { rows: 3, maxLength: 4000, required: false }));
       const saved = make("p", "notice");
       saved.hidden = true;
       saved.role = "status";
       form.append(saved);
-      onSave(form, "حفظ التصحيح", async (data) => {
+      onSave(form, tr("assignment.saveGrade"), async (data) => {
         const result = await api("/assignments/" + id + "/grade", "POST", {
           score: Number(data.score), feedback: data.feedback, version: submission.version, student_id: submission.student_id,
         });
         submission.version = result.version;
         markSaved(form);
-        message("تم حفظ التصحيح.", saved);
-        try { await refreshDashboard(); } catch (error) { message(error.message, $("status"), true); }
+        message(tr("assignment.gradeSaved"), saved);
+        try { await refreshDashboard(); } catch (error) { message(errorMessage(error), $("status"), true); }
       });
       markSaved(form);
       card.append(form);
@@ -489,24 +514,25 @@ async function openAssignment(id) {
     const submission = assignment.submissions[0];
     if (submission?.score !== null && submission?.score !== undefined) {
       const grade = make("div", "grade-result");
-      grade.append(make("strong", "", "نقطتك: " + submission.score + " / 20"), make("p", "", submission.feedback || "تم تصحيح الواجب."));
+      grade.append(make("strong", "", tr("assignment.score", () => ({ score: I18n.number(submission.score), maximum: I18n.number(20) }))), make("p", "", submission.feedback || tr("assignment.graded")));
+      grade.querySelector("p").dir = "auto";
       content.append(grade);
     }
     const form = localForm("answer-form");
-    const label = inputField("إجابتك", "answer", submission?.answer, { rows: 7, maxLength: 12000 });
+    const label = inputField(tr("assignment.answer"), "answer", submission?.answer, { rows: 7, maxLength: 12000 });
     form.append(label);
     if (closed) {
       label.querySelector("textarea").readOnly = true;
-      form.append(make("p", "notice", "انتهى استقبال الأجوبة لهذا الواجب."));
+      form.append(make("p", "notice", tr("assignment.closedNotice")));
     } else {
       if (submission?.score !== null && submission?.score !== undefined) {
-        form.append(make("p", "caption", "تعديل الإجابة يعيدها إلى الأستاذ لتصحيح جديد."));
+        form.append(make("p", "caption", tr("assignment.editNotice")));
       }
-      onSave(form, submission ? "حفظ الإجابة المعدّلة" : "تسليم الإجابة", async (data) => {
+      onSave(form, submission ? tr("assignment.saveAnswer") : tr("assignment.submitAnswer"), async (data) => {
         await api("/assignments/" + id + "/submit", "POST", { answer: data.answer, version: submission?.version || 0 });
         dialog.close();
         await refreshDashboard();
-        message("تم تسليم إجابتك للأستاذ.");
+        message(tr("assignment.submitted"));
       });
     }
     markSaved(form);
@@ -525,9 +551,10 @@ $("new-assignment").addEventListener("click", () => {
   $("new-assignment-dialog").showModal();
 });
 submit("assignment-form", async (data) => {
+  if (data.due_at && !Number.isFinite(new Date(data.due_at).getTime())) throw new LocalizedError(tr("validation.date"));
   const dueAt = data.due_at ? new Date(data.due_at).toISOString() : "";
   await api("/assignments", "POST", { ...data, due_at: dueAt, request_id: assignmentRequest });
   $("new-assignment-dialog").close();
   await refreshDashboard();
-  message("تم نشر الواجب للمتعلمين.");
+  message(tr("assignment.published"));
 });

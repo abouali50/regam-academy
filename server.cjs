@@ -17,6 +17,7 @@ const files = {
   "/academy.html": "academy.html",
   "/academy.css": "academy.css",
   "/academy.js": "academy.js",
+  "/academy-i18n.js": "academy-i18n.js",
 };
 const types = {
   ".html": "text/html; charset=utf-8",

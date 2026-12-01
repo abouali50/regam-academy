@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.cjs",
     "test": "node --test tests/*.test.cjs",
-    "check": "node --check dist/room-core.js && node --check dist/app.js && node --check server.cjs && node --check academy-db.cjs && node --check academy-api.cjs && node --check dist/academy.js && node --check ops/academy-admin.cjs && node --check library-files.cjs"
+    "check": "node --check dist/room-core.js && node --check dist/app.js && node --check server.cjs && node --check academy-db.cjs && node --check academy-api.cjs && node --check dist/academy-i18n.js && node --check dist/academy.js && node --check ops/academy-admin.cjs && node --check library-files.cjs"
   },
   "engines": {
     "node": ">=24.14.0"
